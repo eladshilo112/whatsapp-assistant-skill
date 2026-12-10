@@ -30,7 +30,7 @@ def setup(client, parent, preview):
     report = json.loads(result.stdout)
     print(json.dumps({"client": client, "local": "verified", "sqlite": report["sqlite"],
                       "cli_on_path": report["cli_on_path"][client], "live": "unverified"}))
-    print("Continue with START.md step 3. Never paste credentials into chat.")
+    print("Never paste credentials into chat. Use --connect in a private terminal.")
 
 
 if __name__ == "__main__":
@@ -39,6 +39,26 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("client", choices=["codex", "claude"])
     parser.add_argument("--dry-run", action="store_true")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--connect",action="store_true",help="Private interactive setup and optional test")
+    mode.add_argument("--doctor",action="store_true",help="Read-only checks of an existing installation")
+    mode.add_argument("--upgrade",action="store_true",help="Back up and update an unmodified prior release")
+    parser.add_argument("--transport",choices=["oauth","rest"])
+    parser.add_argument("--config",type=Path)
+    parser.add_argument("--skills-dir",type=Path)
     args = parser.parse_args()
+    if args.dry_run and (args.connect or args.doctor):
+        parser.error("Separate preview from connection checks")
     root = ".agents" if args.client == "codex" else ".claude"
-    setup(args.client, Path.home() / root / "skills", args.dry_run)
+    parent = args.skills_dir or Path.home() / root / "skills"
+    if args.doctor and not (parent / NAME).is_dir():
+        raise SystemExit("Missing installation. Run --connect.")
+    if args.upgrade:
+        from install import upgrade
+        upgrade(parent,args.dry_run)
+    else:
+        setup(args.client, parent, args.dry_run)
+    if args.connect or args.doctor:
+        sys.path.insert(0,str(Path(__file__).resolve().parent / "skills" / NAME / "scripts"))
+        import connect
+        connect.run(args.client,args.config or connect.HOME/"bridge.json",args.doctor,args.transport)

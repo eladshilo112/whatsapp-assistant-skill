@@ -1,5 +1,6 @@
 """Private, opt-in WhatsApp text relay. Only inbound owner messages prefixed J:."""
 import argparse
+from contextlib import contextmanager, nullcontext
 import hashlib
 import json
 import os
@@ -44,24 +45,42 @@ def answer(engine, text):
         return result.strip()
 
 
-def process(cfg, db, m, generate, send, live=False):
-    k = m.get("kapso") or {}
+def direct(cfg,m):
+    if not isinstance(m,dict) or not isinstance(m.get("kapso"),dict) or not isinstance(m.get("text"),dict):
+        return False
+    k=m["kapso"]
     try:
-        ts = int(m["timestamp"])
-    except (KeyError,TypeError,ValueError):
+        ts=int(m["timestamp"])
+    except (KeyError,TypeError,ValueError,OverflowError):
+        return False
+    now=int(time.time())
+    return bool(isinstance(m.get("id"),str) and m["id"] and m.get("type")=="text"
+                and k.get("direction")=="inbound" and str(k.get("phone_number_id"))==cfg["number"]
+                and m.get("from")==cfg["owner"] and isinstance(m["text"].get("body"),str)
+                and not any(x.get(y) for x in (m,k) for y in ("group_id","group","participant","is_group"))
+                and max(cfg["start"],now-1800)<=ts<=now+30)
+
+
+def process(cfg, db, m, generate, send, live=False):
+    if not direct(cfg,m):
         return "ignored"
-    body = (m.get("text") or {}).get("body")
-    now = int(time.time())
-    if (not m.get("id") or m.get("type")!="text" or k.get("direction")!="inbound"
-            or str(k.get("phone_number_id"))!=cfg["number"] or m.get("from")!=cfg["owner"]
-            or any(x.get(y) for x in (m,k) for y in ("group_id","group","participant"))
-            or not max(cfg["start"],now-1800)<=ts<=now+30
-            or not isinstance(body,str) or not body.startswith("J:")
-            or not 1<=len(body[2:].strip())<=2000):
+    body=m["text"]["body"]
+    if not body.startswith("J:") or not 1<=len(body[2:].strip())<=2000:
         return "ignored"
-    if not live:
-        return "eligible"
     key = hashlib.sha256((cfg["number"]+"|"+m["id"]).encode()).hexdigest()
+    now = int(time.time())
+    if not live:
+        if not Path(db).exists():
+            return "eligible"
+        con=sqlite3.connect(Path(db).resolve().as_uri()+"?mode=ro",uri=True)
+        try:
+            if con.execute("SELECT 1 FROM events WHERE id=?",(key,)).fetchone():
+                return "duplicate"
+            if con.execute("SELECT COUNT(*) FROM events WHERE t>?",(now-86400,)).fetchone()[0]>=cfg["limit"]:
+                return "limit"
+            return "eligible"
+        finally:
+            con.close()
     con = sqlite3.connect(db,timeout=15)
     try:
         con.execute("CREATE TABLE IF NOT EXISTS events(id TEXT PRIMARY KEY, t INTEGER, state TEXT)")
@@ -92,13 +111,29 @@ def process(cfg, db, m, generate, send, live=False):
 def cycle(cfg,db,transport,live):
     rows = transport.read(cfg)
     results = []
-    for m in sorted(rows,key=lambda x:int(x.get("timestamp") or 0)):
+    for m in sorted((r for r in rows if direct(cfg,r)),key=lambda x:int(x.get("timestamp") or 0)):
+        if m["text"]["body"].startswith("J: TEST-"):
+            continue
         result = process(cfg,db,m,answer,transport.send,live)
         if result not in ("ignored","duplicate"):
             results.append(result)
         if result in ("model_failed","uncertain","limit"):
             break
     return results
+
+
+@contextmanager
+def exclusive(db):
+    # SQLite holds the lock only while this process lives, including on Windows.
+    lock=sqlite3.connect(Path(db).with_name("watcher.lock"),timeout=0)
+    try:
+        try:
+            lock.execute("BEGIN EXCLUSIVE")
+        except sqlite3.OperationalError:
+            raise SystemExit("Watcher active or state directory unavailable. Check before starting another copy.") from None
+        yield
+    finally:
+        lock.close()
 
 
 def main():
@@ -108,31 +143,25 @@ def main():
     parser.add_argument("--config",type=Path,default=HOME/"bridge.json")
     parser.add_argument("--init",choices=["codex","claude"],help="Create a new private configuration")
     parser.add_argument("--transport",choices=["rest","oauth"])
+    parser.add_argument("--since",type=int,help="Only narrow the start time for this run")
     args = parser.parse_args()
     if args.init:
         if args.live or args.watch:
             parser.error("Initialize separately from activation")
-        from getpass import getpass
-        owner=getpass("Owner WhatsApp number with country code (digits only): ").strip()
-        number=getpass("Business phone number ID (digits only): ").strip()
-        if not re.fullmatch("[1-9][0-9]{7,14}",owner) or not re.fullmatch("[0-9]{5,25}",number):
-            raise SystemExit("Invalid number or phone number ID")
-        args.config.parent.mkdir(parents=True,exist_ok=True,mode=0o700)
-        transport=args.transport or ("oauth" if args.init=="codex" else "rest")
-        cfg=dict(number=number,owner=owner,engine=args.init,limit=10,
-                 transport=transport,start=int(time.time()))
-        with open(args.config,"x",encoding="utf8",opener=lambda p,f:os.open(p,f,0o600)) as out:
-            json.dump(cfg,out)
-        print("Configured. Replies are OFF. Run without arguments for a dry check.")
+        from connect import run
+        run(args.init,args.config,False,args.transport)
         return
-    cfg=json.loads(args.config.read_text(encoding="utf-8-sig"))
-    if (not re.fullmatch("[1-9][0-9]{7,14}",cfg["owner"])
-            or not re.fullmatch("[0-9]{5,25}",cfg["number"])
-            or cfg["engine"] not in ("codex","claude") or not 1<=cfg["limit"]<=50
-            or not isinstance(cfg["start"],int) or cfg["transport"] not in ("oauth","rest")):
-        raise SystemExit("Invalid configuration")
-    from kapso_transport import OAuth, Rest
+    from connect import load
+    cfg=load(args.config)
+    if args.since is not None:
+        cfg["start"]=max(cfg["start"],args.since)
     db=args.config.with_name("events.db")
+    with exclusive(db) if args.live else nullcontext():
+        watch(args,cfg,db)
+
+
+def watch(args,cfg,db):
+    from kapso_transport import OAuth, Rest
     while True:
         tr=None
         try:

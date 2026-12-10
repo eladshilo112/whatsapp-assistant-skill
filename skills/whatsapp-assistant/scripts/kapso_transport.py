@@ -3,6 +3,7 @@ from datetime import datetime, timezone
 import json
 import os
 import queue
+import re
 import shutil
 import subprocess
 import threading
@@ -44,6 +45,8 @@ class NoRedirect(HTTPRedirectHandler):
 class Rest(Transport):
     def __init__(self,number):
         self.number=number
+        if not isinstance(number,str) or not number.isascii() or not number.isdigit() or not 5<=len(number)<=25:
+            raise ValueError("Invalid phone number ID")
         self.url="https://api.kapso.ai/meta/whatsapp/v23.0/"+number+"/messages"
         self.opener=build_opener(NoRedirect)
 
@@ -58,13 +61,28 @@ class Rest(Transport):
         args["fields"]="kapso(direction)"
         page=self.request("?"+urlencode(args))
         for row in page["data"]:
-            row.setdefault("kapso",{}).setdefault("phone_number_id",self.number)
+            if isinstance(row,dict) and isinstance(row.get("kapso"),dict):
+                row["kapso"].setdefault("phone_number_id",self.number)
         return page
 
     def send(self,owner,body):
         res=self.request(body={"messaging_product":"whatsapp","recipient_type":"individual",
                                "to":owner,"type":"text","text":{"body":body,"preview_url":False}})
         return res["messages"][0]["id"]
+
+
+def isolated_args(exe, servers):
+    args=[exe,"app-server","-c","features.plugins=false","-c","features.apps=false"]
+    for server in servers:
+        name=server["name"]
+        if name=="kapso" or not server.get("enabled"):
+            continue
+        if not re.fullmatch(r"[A-Za-z0-9_-]+",name):
+            raise ValueError("Unsupported server name")
+        stub = ('{enabled=false,url="https://localhost.invalid"}'
+                if server.get("transport",{}).get("url") else '{enabled=false,command="disabled"}')
+        args.extend(["-c",f"mcp_servers.{name}={stub}"])
+    return args
 
 
 class OAuth(Transport):
@@ -75,7 +93,9 @@ class OAuth(Transport):
         config = json.loads(check.stdout)
         if not config.get("enabled") or config["transport"]["url"]!="https://api.kapso.ai/mcp":
             raise RuntimeError("Unexpected MCP endpoint")
-        self.proc=subprocess.Popen([shutil.which("codex"),"app-server"],stdin=subprocess.PIPE,
+        exe=shutil.which("codex")
+        listing=subprocess.run([exe,"mcp","list","--json"],capture_output=True,check=True,timeout=45)
+        self.proc=subprocess.Popen(isolated_args(exe,json.loads(listing.stdout)),stdin=subprocess.PIPE,
                                    stdout=subprocess.PIPE,stderr=subprocess.DEVNULL,
                                    text=True,encoding="utf8")
         self.seq=0
@@ -90,6 +110,7 @@ class OAuth(Transport):
             status=self.rpc("mcpServerStatus/list",{"threadId":self.tid,"limit":100,
                                                      "detail":"toolsAndAuthOnly"})
             entry=next(x for x in status["data"] if x["name"]=="kapso")
+            self.tools=set(entry["tools"])
             if entry["authStatus"]!="oAuth" or "list_whatsapp_messages" not in entry["tools"]:
                 raise RuntimeError("Expected authorized Kapso connection")
         except BaseException:
@@ -125,7 +146,7 @@ class OAuth(Transport):
 
     def call(self,name,args):
         result=self.rpc("mcpServer/tool/call",{"server":"kapso","threadId":self.tid,
-                                              "tool":name,"arguments":{"phone_number_id":self.number,**args}})
+                                              "tool":name,"arguments":args if name=="list_whatsapp_numbers" else {**args,"phone_number_id":self.number}})
         if result.get("isError"):
             raise RuntimeError("Kapso tool failed")
         return json.loads(result["content"][0]["text"])

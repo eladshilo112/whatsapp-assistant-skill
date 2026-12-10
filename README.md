@@ -18,26 +18,33 @@ Ask before changes to accounts, charges or sends.
 
 An independent MIT-licensed skill for Claude Code and Codex. Follow the guided Kapso business-number setup or use an offline Python queue for questions an admin selects from an existing WhatsApp group. The offline queue never sends. The optional [personal bridge](BRIDGE.md) can reply to its owner after explicit activation.
 
+## חיבור בהפעלה אחת
+
+פותחים מסוף פרטי בתיקיית המאגר שנבדקה ובוחרים פקודה אחת. דרושים Git וכלי שורת הפקודה של העוזר הרצוי.
+
+| הכלי שלכם | הפקודה |
+| --- | --- |
+| Codex | `python -B guided.py codex --connect` |
+| Claude Code עם מפתח Kapso | `python -B guided.py claude --connect` |
+| Claude Code עם חיבור Kapso של Codex | `python -B guided.py claude --connect --transport oauth` |
+
+1. מאשרים את החשבון והפרויקט בדפדפן. אם אין מספר פעיל, נכנסים ל־[Kapso](https://app.kapso.ai), בוחרים Phone Numbers ואז ‎+ Number, בודקים מחיר ותנאים, משלימים אימות ב־Meta וחוזרים לאותה פקודה.
+2. בחיבור של Codex בוחרים מספר עסקי לפי הספרות האחרונות. במסלול המפתח מזינים את Phone Number ID. במסלול המפתח נקראות הודעות מכל השולחים במספר העסקי והן מסוננות במחשב. מומלץ מספר ייעודי. את המספר האישי מקלידים בספרות בלבד עם קידומת מדינה. בישראל מתחילים ב־972 ומשמיטים את האפס הראשון.
+3. שולחים מהטלפון האישי למספר העסקי את הודעת PAIR המופיעה בחלון. היא תקפה לחמש דקות. זו הודעת בדיקה. קוד אימות של ספק נשאר אצלכם.
+4. אחרי הצימוד שולחים בדיוק את השורה החדשה שמתחילה ב־`J: TEST-` ומופיעה בחלון. מאשרים בדיקה של הודעה יחידה, בודקים את התשובה בטלפון ורק אז מחליטים אם להשאיר את המענה פעיל. עוצרים באמצעות Ctrl+C.
+
+להמשך מריצים את אותה פקודה. בדיקת חיבור ללא שליחה זמינה באמצעות `python -B guided.py codex --doctor`. לשדרוג מתחילים ב־`python -B guided.py codex --upgrade --dry-run`. עוצרים את השירות ומסירים את הדגל האחרון אחרי בדיקת היעד. המתקין מגבה גרסאות מוכרות ושומר התקנה מותאמת ללא שינוי. בקלוד קוד מחליפים את codex ב־claude.
+
 ## Quick start
 
-Review the source first. The bridge requires an authenticated native Codex or Claude Code CLI and Kapso access. Usage limits and fees may apply. Run these commands in a terminal with Git and Python 3.10+. Choose either `codex` or `claude` on the last two lines.
+Review [START.md](START.md) and [connection modes](BRIDGE.md). The software does not include a number, hosting or provider credits.
 
 ```sh
 git clone https://github.com/eladshilo112/whatsapp-assistant-skill.git
 cd whatsapp-assistant-skill
-python install.py codex --dry-run
-python install.py codex
+python -B guided.py codex --dry-run
+python -B guided.py codex --connect
 ```
-
-The installer refuses to overwrite a skill. Restart the client and invoke `$whatsapp-assistant` in Codex or `/whatsapp-assistant` in Claude Code. Use the official OAuth flow in the linked guide to connect your own project. The open-source code does not include a hosted service, a phone number, or permission to manage existing groups. To uninstall, move the installed skill directory out of the skills folder. Disconnect Kapso separately in your client if desired. Your private queue remains on disk.
-
-Use Python 3.10+ with SQLite. From a checkout of `eladshilo112/whatsapp-assistant-skill`, copy the entire `skills/whatsapp-assistant` directory into `~/.agents/skills/` for Codex or `~/.claude/skills/` for Claude Code. Create the parent directory if needed and check for an existing installation before copying. Restart the client. Ask “Use whatsapp-assistant to check local prerequisites and guide me through Kapso sign-in.” See [the setup and troubleshooting guide](skills/whatsapp-assistant/SKILL.md).
-
-## התחלה מהירה
-
-התקינו פייתון בגרסה 3.10 ומעלה עם תמיכה ב־SQLite. העתיקו את התיקייה המלאה `skills/whatsapp-assistant` לתוך `~/.agents/skills/` עבור קודקס או לתוך `~/.claude/skills/` עבור קלוד קוד. פתחו את הלקוח מחדש ובקשו ״השתמש בסקיל whatsapp-assistant כדי לבדוק את ההתקנה ולהדריך אותי בחיבור ל־Kapso״.
-
-לקבוצה קיימת, מנהל הקבוצה בוחר שאלות שהכותבים הסכימו להעביר לבדיקה ומסיר פרטים מזהים. הדוגמה הבאה משתמשת בשאלות בדיקה בלבד. הפקודה הראשונה בודקת את הסביבה המקומית. בהמשך מכניסים שאלות לתור, בודקים את סדר הטיפול, שומרים טיוטה וסוגרים שאלה אחרי אישור המנהל. השליחה נשארת בידי המנהל.
 
 ## Offline demo
 
