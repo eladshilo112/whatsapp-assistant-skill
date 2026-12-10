@@ -1,5 +1,21 @@
 # WhatsApp Assistant
 
+## מתחילים כאן
+
+במחשב פותחים את Codex או Claude Code בתיקייה חדשה עם גישה למסוף. מעתיקים את כל התיבה לשיחה ושולחים. אפשר גם לצרף צילום ברור שלה לכלי שתומך בתמונות. אם קיבלתם צילום בטלפון, סרקו את הקוד או פתחו את הקישור בתיאור הסרטון.
+
+```text
+Set up my WhatsApp assistant in Hebrew.
+https://github.com/eladshilo112/whatsapp-assistant-skill
+Review START.md and the code. Install for this client.
+Guide me through Kapso and verify a test message.
+Ask before account changes, charges or sending.
+```
+
+העוזר יבדוק את הקוד, יתקין את הסקיל וילווה אתכם בחיבור לחשבון שלכם. אתם מתחברים בדפדפן, בוחרים פרויקט ומאשרים הרשאות. בסוף שולחים מהטלפון הודעת ניסיון פרטית ובודקים שהיא הגיעה לתיבה הנכונה. אל תדביקו מפתחות, סיסמאות או קודי אימות בשיחה.
+
+ההתקנה דורשת Python 3.10 ומעלה עם SQLite. זמינות מספר ומחיר תלויים בחשבון. הסקיל עובד בזמן השיחה. הפעלה רציפה, מענה אוטומטי וניהול קבוצת וואטסאפ קיימת אינם כלולים. [שלבי ההקמה ובדיקת החיבור](START.md)
+
 An independent MIT-licensed skill for Claude Code and Codex. Follow the guided Kapso business-number setup or use an offline Python queue for questions an admin selects from an existing WhatsApp group. The CLI has no network or send operation.
 
 ## Quick start
