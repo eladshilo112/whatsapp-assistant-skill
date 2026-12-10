@@ -4,7 +4,7 @@ import argparse
 import shutil
 import sys
 
-FILES = ("SKILL.md", "scripts/assistant.py")
+FILES = ("SKILL.md", "scripts/assistant.py", "scripts/bridge.py", "scripts/kapso_transport.py")
 NAME = "whatsapp-assistant"
 
 

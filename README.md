@@ -5,22 +5,22 @@
 במחשב פותחים את Codex או Claude Code בתיקייה חדשה עם גישה למסוף. מעתיקים את כל התיבה לשיחה ושולחים. אפשר גם לצרף צילום ברור שלה לכלי שתומך בתמונות. אם קיבלתם צילום בטלפון, סרקו את הקוד או פתחו את הקישור בתיאור הסרטון.
 
 ```text
-Set up my WhatsApp assistant in Hebrew.
+Connect my WhatsApp to Codex or Claude Code.
 https://github.com/eladshilo112/whatsapp-assistant-skill
-Review START.md and the code. Install for this client.
-Guide me through Kapso and verify a test message.
-Ask before account changes, charges or sending.
+Review the code. Follow START.md in Hebrew.
+Install and test the private J: reply bridge.
+Ask before changes to accounts, charges or sends.
 ```
 
 העוזר יבדוק את הקוד, יתקין את הסקיל וילווה אתכם בחיבור לחשבון שלכם. אתם מתחברים בדפדפן, בוחרים פרויקט ומאשרים הרשאות. בסוף שולחים מהטלפון הודעת ניסיון פרטית ובודקים שהיא הגיעה לתיבה הנכונה. אל תדביקו מפתחות, סיסמאות או קודי אימות בשיחה.
 
-ההתקנה דורשת Python 3.10 ומעלה עם SQLite. זמינות מספר ומחיר תלויים בחשבון. הסקיל עובד בזמן השיחה. הפעלה רציפה, מענה אוטומטי וניהול קבוצת וואטסאפ קיימת אינם כלולים. [שלבי ההקמה ובדיקת החיבור](START.md)
+ההתקנה דורשת Python 3.10 ומעלה עם SQLite. זמינות מספר ומחיר תלויים בחשבון. אפשר להפעיל מענה אישי כל עוד המחשב ער והתהליך פועל. רק הודעות פרטיות מהמספר שהגדרתם שמתחילות ב־`J:` עוברות לכלי שבחרתם. כל פנייה היא שיחה חדשה. אפשר לבקש ניסוח, הסבר או חישוב. אין גישה לשיחה קיימת, שליטה מרחוק במחשב או ניהול אוטומטי של קבוצה. [שלבי ההקמה ובדיקת החיבור](START.md)
 
-An independent MIT-licensed skill for Claude Code and Codex. Follow the guided Kapso business-number setup or use an offline Python queue for questions an admin selects from an existing WhatsApp group. The CLI has no network or send operation.
+An independent MIT-licensed skill for Claude Code and Codex. Follow the guided Kapso business-number setup or use an offline Python queue for questions an admin selects from an existing WhatsApp group. The offline queue never sends. The optional [personal bridge](BRIDGE.md) can reply to its owner after explicit activation.
 
 ## Quick start
 
-Review the source first. Run these commands in a terminal with Git and Python 3.10+. Choose either `codex` or `claude` on the last two lines.
+Review the source first. The bridge requires an authenticated native Codex or Claude Code CLI and Kapso access. Usage limits and fees may apply. Run these commands in a terminal with Git and Python 3.10+. Choose either `codex` or `claude` on the last two lines.
 
 ```sh
 git clone https://github.com/eladshilo112/whatsapp-assistant-skill.git
