@@ -82,3 +82,15 @@ class Paging(unittest.TestCase):
         t.call=Mock(return_value={})
         with self.assertRaises(KeyError):
             t.send("12025550123","hi")
+
+class Reconcile(unittest.TestCase):
+    def test_timeout_is_read_back_not_retried(self):
+        from kapso_transport import OAuth
+        t=OAuth.__new__(OAuth)
+        t.number="123456789"
+        row={"id":"proof","to":"12025550123","type":"text","text":{"body":"ok"},
+             "timestamp":str(int(time.time())),"kapso":{"phone_number_id":t.number,
+             "direction":"outbound","status":"delivered"}}
+        t.call=Mock(side_effect=[TimeoutError(),{"data":[row]}])
+        self.assertEqual(t.send(row["to"],"ok"),"proof")
+        self.assertEqual([c.args[0] for c in t.call.call_args_list],["send_whatsapp_message","list_whatsapp_messages"])

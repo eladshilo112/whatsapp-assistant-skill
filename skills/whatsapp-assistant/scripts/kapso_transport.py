@@ -134,8 +134,29 @@ class OAuth(Transport):
         return self.call("list_whatsapp_messages",dict(args,conversation_phone_number=owner))
 
     def send(self,owner,body):
-        res=self.call("send_whatsapp_message",{"to":owner,"text":body})
-        return res["messages"][0]["id"]
+        started=int(time.time())
+        try:
+            res=self.call("send_whatsapp_message",{"to":owner,"text":body})
+            if res.get("messages") and res["messages"][0].get("id"):
+                return res["messages"][0]["id"]
+        except Exception:
+            pass
+        # A write may have succeeded even if the connector response was lost.
+        # Read back only. Never issue a second send.
+        for delay in (0,3,8):
+            if delay:
+                time.sleep(delay)
+            page=self.call("list_whatsapp_messages",{"conversation_phone_number":owner,
+                           "direction":"outbound","limit":25})
+            matches=[m for m in page["data"] if m.get("to")==owner
+                     and str(m["kapso"].get("phone_number_id"))==self.number
+                     and m["kapso"].get("direction")=="outbound"
+                     and m["kapso"].get("status") in ("sent","delivered","read")
+                     and m.get("type")=="text" and (m.get("text") or {}).get("body")==body
+                     and started<=int(m["timestamp"])<=int(time.time())+5]
+            if len(matches)==1:
+                return matches[0]["id"]
+        return None
 
     def close(self):
         self.proc.terminate()

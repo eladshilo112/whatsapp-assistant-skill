@@ -140,9 +140,9 @@ def main():
             while True:
                 states=cycle(cfg,db,tr,args.live)
                 print(int(time.time())," ".join(states) or "idle",flush=True)
-                if not args.watch or any(x in states for x in ("limit","uncertain","model_failed")):
+                if not args.watch:
                     return
-                time.sleep(30)
+                time.sleep(300 if "limit" in states else 30)
         except Exception as exc:
             print("Connector unavailable:",type(exc).__name__,flush=True)
             if not args.watch:
